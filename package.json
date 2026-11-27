@@ -1,0 +1,13 @@
+{
+  "name": "mock-interview",
+  "version": "0.1.0",
+  "private": true,
+  "description": "3D 면접관과 함께하는 학생용 모의 면접 (대입·공기업·고졸 취업)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

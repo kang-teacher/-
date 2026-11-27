@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "types": [
+    {
+      "id": "university",
+      "file": "university.json",
+      "name": "대학 입시 면접",
+      "short": "대입",
+      "icon": "🎓",
+      "summary": "학생부종합·서류 기반 면접. 학업역량, 진로역량, 공동체역량을 확인해요."
+    },
+    {
+      "id": "public",
+      "file": "public-enterprise.json",
+      "name": "공기업 면접",
+      "short": "공기업",
+      "icon": "🏛️",
+      "summary": "NCS 기반 블라인드 면접. 경험·상황 질문으로 직무역량과 직업윤리를 확인해요."
+    },
+    {
+      "id": "highschool-job",
+      "file": "highschool-job.json",
+      "name": "고졸 취업 면접",
+      "short": "고졸 취업",
+      "icon": "💼",
+      "summary": "특성화고·마이스터고 취업 면접. 기본 태도, 자격증·실습 경험, 조직 적응력을 확인해요."
+    }
+  ]
+}

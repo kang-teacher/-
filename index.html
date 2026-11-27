@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>모의 면접 연습실</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186/build/three.module.js/+esm",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186/examples/jsm/",
+      "talkinghead": "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8.2/modules/talkinghead.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎤 모의 면접 연습실</div>
+    <div id="aiBadge" class="badge">연결 확인 중…</div>
+  </header>
+
+  <main>
+    <!-- 1. 설정 화면 -->
+    <section id="view-home" class="view active">
+      <div class="panel">
+        <h2><span class="step">1</span> 어떤 면접을 연습할까요?</h2>
+        <div id="typeCards" class="cards"></div>
+      </div>
+
+      <div id="settingsPanel" class="panel hidden">
+        <h2><span class="step">2</span> 면접 설정</h2>
+        <p id="typeDesc" class="muted"></p>
+        <div id="dynamicFields" class="grid2"></div>
+        <div class="grid3">
+          <label>질문 수
+            <select id="qCount"><option>5</option><option selected>7</option><option>10</option></select>
+          </label>
+          <label>답변 제한 시간
+            <select id="answerSec"><option value="60">60초</option><option value="90">90초</option><option value="120">120초</option></select>
+          </label>
+          <label>면접 분위기
+            <select id="mode"><option value="normal">일반 면접</option><option value="pressure">압박 면접</option></select>
+          </label>
+        </div>
+        <div class="toggles">
+          <label class="check"><input type="checkbox" id="useFollowUp" checked> 답변에 따라 꼬리질문 하기</label>
+          <label class="check"><input type="checkbox" id="autoNext"> 말을 6초 이상 멈추면 자동으로 답변 완료</label>
+          <label class="check"><input type="checkbox" id="showLive" checked> 면접 중 내 답변 자막 보기</label>
+        </div>
+
+        <h3>면접관</h3>
+        <div id="interviewerCards" class="cards small"></div>
+        <label>면접관 목소리
+          <select id="voiceSelect"></select>
+        </label>
+        <button id="voiceTest" class="btn ghost small">목소리 들어보기</button>
+      </div>
+
+      <div id="materialPanel" class="panel hidden">
+        <h2><span class="step">3</span> 학생 자료 (선택)</h2>
+        <p class="muted">학생부, 자기소개서, 포트폴리오, 자격증 목록 등을 올리면 그 내용으로 질문을 만들어요. PDF · Word(docx) · 텍스트 파일을 읽을 수 있어요. 한글(HWP) 파일은 PDF로 저장해서 올려주세요.</p>
+        <div id="dropZone" class="drop">
+          <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md">
+          <div>📄 파일을 끌어다 놓거나 <u>클릭해서 선택</u></div>
+        </div>
+        <ul id="fileList" class="file-list"></ul>
+        <label>읽어온 내용 (직접 고치거나 붙여넣어도 돼요)
+          <textarea id="materialText" rows="7" placeholder="자료 내용이 여기에 표시돼요."></textarea>
+        </label>
+        <div class="row between">
+          <label class="check"><input type="checkbox" id="maskPrivate" checked> 주민번호·전화번호·이메일 자동 가리기</label>
+          <span id="materialCount" class="muted">0자</span>
+        </div>
+        <p class="notice">AI 모드에서는 자료 내용이 질문 생성을 위해 Claude API로 전송돼요. 이름·주소 같은 개인정보는 지우고 올려주세요.</p>
+      </div>
+
+      <div id="startPanel" class="panel hidden center">
+        <button id="goCheck" class="btn primary big">면접 준비하기 →</button>
+      </div>
+
+      <div class="panel">
+        <h2>최근 연습 기록</h2>
+        <ul id="historyList" class="history"><li class="muted">아직 기록이 없어요.</li></ul>
+      </div>
+    </section>
+
+    <!-- 2. 장비 점검 -->
+    <section id="view-check" class="view">
+      <div class="panel">
+        <h2>면접 준비</h2>
+        <div class="check-grid">
+          <div class="check-cam">
+            <video id="checkVideo" autoplay muted playsinline></video>
+            <div id="faceGuide" class="face-guide">얼굴 인식 준비 중…</div>
+          </div>
+          <ul class="checklist">
+            <li id="ck-cam"><span class="dot"></span>카메라</li>
+            <li id="ck-mic"><span class="dot"></span>마이크 <div class="meter"><div id="micLevel"></div></div></li>
+            <li id="ck-stt"><span class="dot"></span>음성 인식 <button id="sttTest" class="btn ghost small">테스트</button><div id="sttTestOut" class="muted small"></div></li>
+            <li id="ck-face"><span class="dot"></span>얼굴·시선 분석</li>
+            <li id="ck-avatar"><span class="dot"></span>면접관 불러오기 <span id="avatarProgress" class="muted small"></span></li>
+            <li id="ck-questions"><span class="dot"></span>질문 만들기 <span id="questionStatus" class="muted small"></span></li>
+          </ul>
+        </div>
+        <div id="avatarSlotCheck" class="avatar-slot">
+          <div id="avatarHost" class="avatar-host">
+            <div id="avatarFallback" class="avatar-fallback hidden">
+              <div class="face"><div class="eyes"><i></i><i></i></div><div class="mouth"></div></div>
+              <div class="name"></div>
+            </div>
+          </div>
+        </div>
+        <div class="tips">
+          <b>시작 전 확인</b>
+          <ul>
+            <li>얼굴이 화면 가운데에 오도록 앉고, 밝은 곳에서 해주세요.</li>
+            <li>면접관 얼굴 대신 <b>카메라 렌즈</b>를 보는 것이 시선 점수에 유리해요.</li>
+            <li>이어폰을 쓰면 면접관 목소리가 내 답변에 섞이지 않아요.</li>
+          </ul>
+        </div>
+        <details id="questionPreview" class="hidden">
+          <summary>만들어진 질문 미리 보기 (선생님용)</summary>
+          <ol id="questionPreviewList"></ol>
+        </details>
+        <div class="row between">
+          <button id="backHome" class="btn ghost">← 설정으로</button>
+          <button id="startInterview" class="btn primary big" disabled>면접 시작</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 면접 진행 -->
+    <section id="view-interview" class="view">
+      <div class="stage">
+        <div class="stage-top">
+          <span id="qProgress" class="pill">준비</span>
+          <span id="qCategory" class="pill ghost"></span>
+          <span id="recDot" class="rec">● REC</span>
+          <span id="timer" class="timer">00:00</span>
+        </div>
+        <div id="avatarSlotStage" class="avatar-box"></div>
+        <div id="subtitle" class="subtitle"></div>
+        <div id="liveTranscript" class="live"></div>
+        <video id="selfVideo" class="self" autoplay muted playsinline></video>
+        <div class="stage-bottom">
+          <div id="stageStatus" class="status">잠시만 기다려 주세요…</div>
+          <div class="answer-bar"><div id="answerBar"></div></div>
+          <div class="row gap">
+            <button id="doneAnswer" class="btn primary" disabled>답변 완료 (Space)</button>
+            <button id="repeatQ" class="btn ghost" disabled>질문 다시 듣기</button>
+            <button id="quitInterview" class="btn danger ghost">면접 끝내기</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 분석 중 -->
+    <section id="view-analyzing" class="view">
+      <div class="panel center">
+        <div class="spinner"></div>
+        <h2>면접 내용을 분석하고 있어요</h2>
+        <p id="analyzeStatus" class="muted">답변과 영상 데이터를 정리하는 중…</p>
+      </div>
+    </section>
+
+    <!-- 5. 리포트 -->
+    <section id="view-report" class="view">
+      <div id="reportRoot"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    3D 면접관: <a href="https://github.com/met4citizen/TalkingHead" target="_blank" rel="noopener">TalkingHead</a> (MIT) · 아바타 모델은 비상업적 교육 목적 사용 · 얼굴 분석: MediaPipe · 녹화 영상은 내 컴퓨터에만 저장돼요.
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
