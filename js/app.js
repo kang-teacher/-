@@ -1,6 +1,6 @@
 // 모의 면접 메인: 설정 → 점검 → 면접 → 분석 → 리포트
 import { checkStatus, isAI, planQuestions, getFollowUp, evaluate } from './api.js';
-import { Interviewer, INTERVIEWERS, koreanVoices, guessVoiceGender } from './avatar.js';
+import { Interviewer, INTERVIEWERS, koreanVoices, guessVoiceGender, HAS_TTS, unlockTTS } from './avatar.js';
 import { SpeechToText } from './stt.js';
 import { openMedia, Recorder, VoiceMeter } from './media.js';
 import { FaceAnalyzer } from './vision.js';
@@ -22,6 +22,7 @@ const S = {
 
 function show(view) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  document.body.classList.toggle('in-interview', view === 'interview');
   window.scrollTo(0, 0);
 }
 function setCk(id, state, note) {
@@ -35,8 +36,32 @@ function setCk(id, state, note) {
   }
 }
 
+/* ───────── 앱 내 브라우저 안내 ───────── */
+function checkBrowser() {
+  const ua = navigator.userAgent;
+  const inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|Whale\/.*Mobile.*inapp/i.test(ua);
+  const missing = [];
+  if (!HAS_TTS) missing.push('면접관 음성');
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) missing.push('음성 인식');
+  if (!window.MediaRecorder) missing.push('녹화');
+  if (!inApp && !missing.length) return;
+  // 카카오톡(안드로이드·iOS)은 외부 브라우저로 바로 열 수 있어요
+  if (/KAKAOTALK/i.test(ua)) {
+    location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+  }
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const bar = document.createElement('div');
+  bar.className = 'browser-warn';
+  bar.innerHTML = `⚠️ ${inApp ? '앱 안의 브라우저에서는 면접 기능이 제대로 동작하지 않아요.' : '이 브라우저에서는 ' + missing.join(', ') + ' 기능을 쓸 수 없어요.'}
+    <b>${isIOS ? 'Safari' : 'Chrome'}</b>으로 열어주세요. (오른쪽 위 메뉴 → '다른 브라우저로 열기')
+    <button class="btn small" id="copyUrl">주소 복사</button>`;
+  document.body.prepend(bar);
+  $('copyUrl').onclick = () => navigator.clipboard?.writeText(location.href).then(() => alert('주소를 복사했어요. Chrome이나 Safari에 붙여넣어 주세요.'));
+}
+
 /* ───────── 1. 설정 화면 ───────── */
 async function initHome() {
+  checkBrowser();
   const st = await checkStatus();
   const badge = $('aiBadge');
   if (st.noServer) { badge.textContent = '서버 없음: start.bat 또는 npm start로 실행하세요'; badge.className = 'badge off'; }
@@ -61,9 +86,11 @@ async function initHome() {
   S.voices = await koreanVoices();
   $('voiceSelect').innerHTML = S.voices.length
     ? S.voices.map((v, i) => `<option value="${i}">${esc(v.name)}${v.localService ? '' : ' (온라인)'}</option>`).join('')
-    : '<option value="">한국어 목소리 없음 (자막으로 진행)</option>';
+    : `<option value="">${HAS_TTS ? '한국어 목소리 없음' : '이 브라우저는 음성 출력 불가'} (자막으로 진행)</option>`;
   autoPickVoice();
+  if (!HAS_TTS) $('voiceTest').disabled = true;
   $('voiceTest').onclick = () => {
+    if (!HAS_TTS) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance('안녕하세요. 오늘 면접을 진행할 면접관입니다. 편하게 답변해 주세요.');
     u.lang = 'ko-KR'; const v = S.voices[$('voiceSelect').value]; if (v) u.voice = v;
@@ -223,7 +250,7 @@ $('sttTest').onclick = async () => {
   setCk('stt', r.ok ? 'ok' : 'fail');
 };
 $('backHome').onclick = () => show('home');
-$('startInterview').onclick = () => runInterview();
+$('startInterview').onclick = () => { unlockTTS(); runInterview(); };
 
 /* ───────── 3. 면접 진행 ───────── */
 function stageStatus(text, cls = '') { const el = $('stageStatus'); el.textContent = text; el.className = 'status ' + cls; }

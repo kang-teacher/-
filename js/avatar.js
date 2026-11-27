@@ -22,8 +22,18 @@ export const INTERVIEWERS = [
   }
 ];
 
+// 일부 모바일 앱 내 브라우저(카카오톡, 네이버 앱 등)에는 음성 합성 기능이 없어요.
+export const HAS_TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+
+// iOS 등은 사용자가 버튼을 누른 순간에 한 번 말해야 이후 음성이 나와요.
+export function unlockTTS() {
+  if (!HAS_TTS) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch {}
+}
+
 // 한국어 목소리 목록
 export function koreanVoices() {
+  if (!HAS_TTS) return Promise.resolve([]);
   return new Promise(resolve => {
     const pick = () => speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
     let list = pick();
@@ -99,13 +109,14 @@ export class Interviewer {
   }
 
   stop() {
-    speechSynthesis.cancel();
+    if (HAS_TTS) speechSynthesis.cancel();
     try { this.head?.stopSpeaking(); } catch {}
     this._stopFallbackMouth();
   }
 
   // 텍스트를 말하고, 끝나면 resolve
   speak(text) {
+    if (!HAS_TTS) return this._speakSilently(text);
     return new Promise(resolve => {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
@@ -152,6 +163,21 @@ export class Interviewer {
           setTimeout(() => finish(false), Math.max(1500, units * this.msPerSyl + 600));
         }
       }, 2500);
+    });
+  }
+
+  // 음성 합성이 없을 때: 입모양과 자막만 보여주고 읽을 시간만큼 기다려요
+  _speakSilently(text) {
+    return new Promise(resolve => {
+      this._animate(text);
+      this.onSubtitle?.(text);
+      const ms = Math.max(2000, countSpeechUnits(text) * 230 + 800);
+      setTimeout(() => {
+        try { this.head?.stopSpeaking(); } catch {}
+        this._stopFallbackMouth();
+        this.onSubtitle?.('');
+        resolve();
+      }, ms);
     });
   }
 

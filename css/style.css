@@ -165,3 +165,25 @@ details li small { color: var(--muted); }
   .panel { break-inside: avoid; border: 0; }
   .qa details, .qa { break-inside: avoid; }
 }
+
+.browser-warn { background: #fff3e0; color: #8a5a00; padding: 10px 16px; font-size: .9rem; text-align: center; border-bottom: 1px solid #f3d9a8; }
+.browser-warn .btn { margin-left: 6px; }
+
+/* 휴대폰 화면 */
+@media (max-width: 640px) {
+  main { padding: 10px 8px 30px; }
+  .panel { padding: 16px; }
+  .topbar { padding: 10px 14px; }
+  .stage { height: calc(100svh - 20px); min-height: 460px; border-radius: 12px; }
+  body.in-interview .topbar, body.in-interview .browser-warn, body.in-interview .foot { display: none; }
+  .self { width: 28%; min-width: 90px; right: 10px; top: 52px; bottom: auto; }
+  .live { width: auto; right: 10px; left: 10px; top: auto; bottom: 170px; max-height: 22%; }
+  .subtitle { bottom: 175px; max-width: 92%; font-size: 1rem; }
+  .stage-bottom .row.gap { flex-wrap: nowrap; }
+  .stage-bottom .btn { padding: 9px 10px; font-size: .85rem; }
+  .kbd { display: none; }
+  .avatar-slot { height: 220px; }
+  .bars .bar-row { grid-template-columns: 90px 1fr 36px; }
+  .report-head .score-ring { width: 130px; height: 130px; }
+  .report-head .score-ring > div { width: 100px; height: 100px; }
+}
