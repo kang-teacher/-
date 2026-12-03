@@ -187,3 +187,8 @@ details li small { color: var(--muted); }
   .report-head .score-ring { width: 130px; height: 130px; }
   .report-head .score-ring > div { width: 100px; height: 100px; }
 }
+
+.redact-box { border: 2px solid #cfe3d8; background: #f6fbf8; border-radius: 12px; padding: 14px 16px; margin: 6px 0 12px; }
+.redact-box textarea { background: #fff; }
+.redact-summary { margin: 2px 0 6px; }
+.redact-summary .chip { display: inline-block; background: #e3f6ee; color: var(--good); border-radius: 99px; padding: 1px 9px; margin: 2px 4px 2px 0; font-weight: 700; }

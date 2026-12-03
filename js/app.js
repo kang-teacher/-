@@ -4,7 +4,7 @@ import { Interviewer, INTERVIEWERS, koreanVoices, guessVoiceGender, HAS_TTS, unl
 import { SpeechToText } from './stt.js';
 import { openMedia, Recorder, VoiceMeter } from './media.js';
 import { FaceAnalyzer } from './vision.js';
-import { extractText, maskPrivate, cleanText } from './materials.js';
+import { extractText, redact, cleanText } from './materials.js';
 import { answerMetrics, mergeMetrics } from './analysis.js';
 import { renderReport } from './report.js';
 
@@ -129,8 +129,56 @@ async function selectType(id) {
 
 function initMaterials() {
   const drop = $('dropZone'), input = $('fileInput');
-  const update = () => { $('materialCount').textContent = $('materialText').value.length.toLocaleString() + '자'; };
-  $('materialText').oninput = update;
+  const orig = $('materialText'), masked = $('maskedText');
+  let dirty = false;          // 삭제본을 직접 고쳤는지
+  let timer = null;
+
+  const counts = () => {
+    $('materialCount').textContent = orig.value.length.toLocaleString() + '자';
+    $('maskedCount').textContent = masked.value.length.toLocaleString() + '자';
+  };
+  const regenerate = () => {
+    const words = $('maskWords').value.split(/[,，\n]/);
+    const r = redact(orig.value, { words, school: $('maskSchool').checked });
+    masked.value = r.text;
+    dirty = false;
+    $('staleNote').classList.add('hidden');
+    const chips = Object.entries(r.counts).map(([k, v]) => `<span class="chip">${esc(k)} ${v}</span>`).join('');
+    $('redactSummary').innerHTML = !orig.value.trim() ? '자료를 올리면 자동으로 개인정보를 찾아 가려요.'
+      : chips ? '자동으로 가린 항목: ' + chips + (r.names.length ? ` <span>(이름: ${r.names.map(esc).join(', ')})</span>` : '')
+      : '자동으로 찾은 개인정보가 없어요. 남은 이름이 있는지 꼭 확인해 주세요.';
+    counts();
+  };
+  // 원본이나 설정이 바뀌면: 삭제본을 손대지 않았으면 자동으로 다시 만들고, 손댔으면 알림만
+  const onSourceChange = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (dirty && masked.value.trim()) { $('staleNote').classList.remove('hidden'); counts(); }
+      else regenerate();
+    }, 250);
+  };
+  const forceRegen = () => {
+    if (dirty && !confirm('직접 고친 내용이 사라져요. 원본에서 다시 만들까요?')) return;
+    regenerate();
+  };
+  orig.oninput = onSourceChange;
+  $('maskWords').oninput = onSourceChange;
+  $('maskSchool').onchange = onSourceChange;
+  masked.oninput = () => { dirty = true; counts(); };
+  $('regenMasked').onclick = forceRegen;
+  $('regenMasked2').onclick = () => { dirty = false; regenerate(); };
+
+  // 드래그로 선택한 부분 가리기 (버튼을 눌러도 선택이 풀리지 않게)
+  $('maskSelection').onpointerdown = e => e.preventDefault();
+  $('maskSelection').onclick = () => {
+    const a = masked.selectionStart, b = masked.selectionEnd;
+    if (a === b) return alert('가릴 부분을 아래 칸에서 드래그로 먼저 선택해 주세요.');
+    masked.setRangeText('[삭제]', a, b, 'end');
+    masked.focus();
+    dirty = true;
+    counts();
+  };
+
   const handle = async files => {
     for (const file of files) {
       const li = document.createElement('li');
@@ -138,20 +186,29 @@ function initMaterials() {
       $('fileList').appendChild(li);
       try {
         const text = cleanText(await extractText(file));
-        const ta = $('materialText');
-        ta.value = (ta.value ? ta.value + '\n\n' : '') + `[${file.name}]\n` + text;
+        orig.value = (orig.value ? orig.value + '\n\n' : '') + `[${file.name}]\n` + text;
         li.textContent = `✅ ${file.name} (${text.length.toLocaleString()}자)`;
       } catch (e) {
         li.className = 'err';
         li.textContent = `⚠️ ${file.name}: ${e.message}`;
       }
-      update();
+      onSourceChange();
     }
   };
   input.onchange = () => { handle([...input.files]); input.value = ''; };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); handle([...e.dataTransfer.files]); };
+
+  // 면접 준비로 넘어갈 때 쓸 내용: 항상 '개인정보 삭제된 내용'
+  S.getMaterial = () => {
+    if (!orig.value.trim()) return '';
+    clearTimeout(timer);
+    if (!dirty) regenerate();
+    else if (!$('staleNote').classList.contains('hidden') &&
+      !confirm('원본이 바뀐 뒤 개인정보 삭제본을 다시 만들지 않았어요.\n지금 아래 칸의 내용 그대로 사용할까요?')) return null;
+    return masked.value;
+  };
 }
 
 function renderHistory() {
@@ -176,9 +233,9 @@ function collectSettings() {
 async function goCheck() {
   if (!S.interview) return alert('면접 유형을 먼저 골라주세요.');
   S.settings = collectSettings();
-  let mat = cleanText($('materialText').value || '');
-  if ($('maskPrivate').checked) mat = maskPrivate(mat);
-  S.material = mat.slice(0, 15000);
+  const mat = S.getMaterial();
+  if (mat === null) return;
+  S.material = cleanText(mat).slice(0, 15000);
   show('check');
   S.ready = {};
   $('startInterview').disabled = true;
